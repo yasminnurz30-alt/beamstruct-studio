@@ -264,12 +264,10 @@ MENU = [
 PRESET = {
     "Balok standar 300×500": dict(b=300.0, h=500.0, n=4, dm=19.0, ds=10.0, sv=25.0, dagg=20.0,
                                   kondisi=3, fc=25.0, fy=420.0, Mu=150.0),
-    "Balok bentang panjang 400×700": dict(b=400.0, h=700.0, n=6, dm=22.0, ds=10.0, sv=25.0, dagg=20.0,
-                                          kondisi=3, fc=30.0, fy=420.0, Mu=450.0),
-    "Sloof 250×400": dict(b=250.0, h=400.0, n=3, dm=16.0, ds=8.0, sv=25.0, dagg=20.0,
-                          kondisi=1, fc=20.0, fy=420.0, Mu=40.0),
-    "Contoh tidak aman 250×400 (ada saran)": dict(b=250.0, h=400.0, n=4, dm=16.0, ds=10.0, sv=25.0, dagg=20.0,
+    "Contoh tidak aman 250×400 (saran: tambah tulangan)": dict(b=250.0, h=400.0, n=4, dm=16.0, ds=10.0, sv=25.0, dagg=20.0,
                                                   kondisi=3, fc=25.0, fy=420.0, Mu=100.0),
+    "Contoh tidak aman 250×300 (saran: perbesar h)": dict(b=250.0, h=300.0, n=4, dm=16.0, ds=10.0, sv=25.0, dagg=20.0,
+                                                          kondisi=3, fc=25.0, fy=420.0, Mu=80.0),
 }
 PRESET_AWAL = "Balok standar 300×500"
 
