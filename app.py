@@ -3,16 +3,10 @@ BeamStruct Studio - Evaluasi Kapasitas Momen Lentur Balok Beton Bertulang (SNI 2
 Satuan: mm, MPa, N, kNm
 
 Catatan: fungsi evaluasi(), data_valid(), dan gambar_diagram_teknik_svg() TIDAK diubah
-dari versi awal. Yang diubah hanya tampilan/antarmuka.
+dari versi awal. Versi ini hanya menyederhanakan tampilan (tanpa halaman What-If).
 """
 import math
 import streamlit as st
-
-try:
-    import plotly.graph_objects as go
-    ADA_PLOTLY = True
-except ImportError:
-    ADA_PLOTLY = False
 
 
 class ErrorEvaluasi(Exception):
@@ -258,13 +252,13 @@ def gambar_diagram_teknik_svg(b, h, dm, ds, fc, fy, detail, et):
 # ===============================================================
 # DATA, PRESET, DAN STATE
 # ===============================================================
+# Urutan menu: Panduan tepat di bawah Dashboard
 MENU = [
     "🏠 Dashboard",
+    "📖 Panduan",
     "📥 Input Parameter",
     "📐 Analisis & Diagram",
-    "📈 Simulasi What-If",
     "📑 Rincian Perhitungan",
-    "📖 Panduan",
 ]
 
 PRESET = {
@@ -354,20 +348,6 @@ def cari_solusi(data, et_awal):
         if r[3] == "AMAN":
             return ("h", h_uji, r)
     return None
-
-
-def simulasi(data, variasi, daftar_nilai):
-    baris = []
-    for v in daftar_nilai:
-        n_, h_ = (v, data["h"]) if variasi == "n" else (data["n"], v)
-        try:
-            pmn, et, ras, stat, _, det = evaluasi(h_, n_, data)
-            baris.append({"nilai": v, "lapis": str(det["daftar_lapis"]), "pmn": pmn, "et": et,
-                          "rasio": ras * 100, "status": stat})
-        except ErrorEvaluasi:
-            baris.append({"nilai": v, "lapis": "-", "pmn": None, "et": None,
-                          "rasio": None, "status": "TIDAK MUAT"})
-    return baris
 
 
 # ===============================================================
@@ -486,77 +466,6 @@ def tampil_galat(res):
     st.button("📥 Perbaiki di Input Parameter", on_click=pindah, args=("📥 Input Parameter",))
 
 
-def kategori(b, Mu):
-    """Kelompokkan hasil simulasi: aman / regangan / kapasitas / tidak muat."""
-    if b["status"] == "TIDAK MUAT":
-        return "muat"
-    if b["status"] == "AMAN":
-        return "aman"
-    if b["pmn"] < Mu:
-        return "kapasitas"
-    return "regangan"
-
-
-def warna_batang(b, Mu):
-    return {"aman": "#16A34A", "regangan": "#F59E0B", "kapasitas": "#DC2626", "muat": "#94A3B8"}[kategori(b, Mu)]
-
-
-def alasan(b, Mu):
-    k = kategori(b, Mu)
-    if k == "aman":
-        return "Memenuhi kedua syarat"
-    if k == "muat":
-        return "Tidak muat di lebar balok"
-    if k == "kapasitas":
-        return "φ·Mn < Mu" + (" dan εt < 0.004" if b["et"] < 0.004 else "")
-    return "εt < 0.004 (terlalu banyak besi)"
-
-
-def penjelasan_syarat():
-    st.info(
-        "**Balok dinyatakan AMAN bila memenuhi dua syarat sekaligus:**  \n"
-        "1. Kapasitas **φ·Mn ≥ Mu** (batang melewati garis beban).  \n"
-        "2. Regangan tarik **εt ≥ 0.004** (besi leleh lebih dulu sebelum beton hancur, agar tidak patah mendadak).  \n\n"
-        "🟩 Aman &nbsp; 🟧 Kapasitas cukup tapi εt < 0.004 (terlalu banyak besi) &nbsp; "
-        "🟥 Kapasitas kurang dari Mu &nbsp; ⬜ Tidak muat"
-    )
-
-
-def grafik_kapasitas(baris, label_x, Mu):
-    xs = [str(b["nilai"]) for b in baris]
-    ys = [b["pmn"] if b["pmn"] is not None else 0 for b in baris]
-    warna = [warna_batang(b, Mu) for b in baris]
-    if ADA_PLOTLY:
-        fig = go.Figure(go.Bar(x=xs, y=ys, marker_color=warna, text=[f"{y:.0f}" for y in ys],
-                               textposition="outside", hovertemplate="%{x}: %{y:.2f} kNm<extra></extra>"))
-        fig.add_hline(y=Mu, line_dash="dash", line_color="#0F172A",
-                      annotation_text=f"Mu = {Mu:.1f} kNm", annotation_position="top left")
-        fig.update_layout(height=360, margin=dict(l=10, r=10, t=30, b=10), plot_bgcolor="white",
-                          paper_bgcolor="rgba(0,0,0,0)", yaxis_title="φ·Mn (kNm)", xaxis_title=label_x,
-                          showlegend=False)
-        fig.update_yaxes(gridcolor="#E2E8F0")
-        penuh(st.plotly_chart, fig)
-    else:
-        import pandas as pd  # sudah terpasang bersama Streamlit
-        angka_x = [float(x) for x in xs]
-        st.bar_chart(pd.DataFrame({"φ·Mn (kNm)": ys}, index=angka_x), height=340)
-        st.caption("Pasang `plotly` untuk grafik dengan garis beban Mu dan warna aman/tidak aman.")
-
-
-def tabel_simulasi(baris, label_nilai, Mu):
-    isi = [{
-        label_nilai: b["nilai"], "Susunan lapis": b["lapis"],
-        "φ·Mn (kNm)": None if b["pmn"] is None else round(b["pmn"], 2),
-        "εt": None if b["et"] is None else round(b["et"], 5),
-        "Rasio (%)": None if b["rasio"] is None else round(b["rasio"], 1),
-        "Status": {"AMAN": "✅ AMAN", "TIDAK AMAN": "❌ TIDAK AMAN"}.get(b["status"], "⚠️ Tidak muat"),
-        "Keterangan": alasan(b, Mu),
-    } for b in baris]
-    penuh(st.dataframe, isi, hide_index=True, column_config={
-        "Rasio (%)": st.column_config.ProgressColumn("Rasio (%)", format="%.1f%%", min_value=0, max_value=150),
-    })
-
-
 # ===============================================================
 # HALAMAN
 # ===============================================================
@@ -586,14 +495,14 @@ def halaman_dashboard(res, data):
         with kartu("tentang"):
             st.subheader("💡 Cara Memulai")
             st.markdown(
-                "1. Buka **📥 Input Parameter**, isi sendiri atau pilih *preset* contoh.\n"
-                "2. Lihat hasilnya di **📐 Analisis & Diagram**.\n"
-                "3. Bandingkan variasi jumlah besi dan tinggi balok di **📈 Simulasi What-If**.\n"
+                "1. Baca dulu **📖 Panduan** supaya paham istilah yang dipakai.\n"
+                "2. Buka **📥 Input Parameter**, isi sendiri atau pilih *preset* contoh.\n"
+                "3. Lihat hasilnya di **📐 Analisis & Diagram**.\n"
                 "4. Telusuri rumus dan angka tiap langkah di **📑 Rincian Perhitungan**."
             )
             c1, c2 = st.columns(2)
-            c1.button("📥 Mulai isi parameter", on_click=pindah, args=("📥 Input Parameter",), type="primary")
-            c2.button("📐 Lihat analisis", on_click=pindah, args=("📐 Analisis & Diagram",))
+            c1.button("📖 Baca panduan dulu", on_click=pindah, args=("📖 Panduan",), type="primary")
+            c2.button("📥 Langsung isi parameter", on_click=pindah, args=("📥 Input Parameter",))
     with kanan:
         with kartu("ringkas"):
             st.subheader("🧱 Balok Aktif")
@@ -608,6 +517,35 @@ def halaman_dashboard(res, data):
                             f'{res["status"]} • terpakai {res["rasio"]*100:.1f}%</span>', unsafe_allow_html=True)
             else:
                 st.warning("Data belum valid, cek halaman Input Parameter.")
+
+
+def halaman_panduan():
+    judul_halaman("📖", "Panduan", "Penjelasan istilah dengan bahasa sehari-hari. Baca dulu sebelum mulai mengisi data.")
+    with kartu("panduan"):
+        with st.expander("Mengapa beton harus dipasangi besi?", expanded=True):
+            st.markdown("Beton kuat menahan tekanan tetapi rapuh jika ditarik. Besi dipasang di bagian bawah "
+                        "balok untuk menahan gaya tarik.")
+        with st.expander("Apa itu selimut beton (cc)?"):
+            st.markdown("Lapisan beton terluar yang membungkus besi agar tidak terkena air dan kelembapan "
+                        "yang memicu karat. Makin ekstrem lingkungannya, makin tebal selimutnya.")
+        with st.expander("Apa arti regangan tarik εt ≥ 0.004?"):
+            st.markdown("Ukuran kelenturan besi. Jika cukup besar, besi melar perlahan saat kelebihan beban "
+                        "sehingga balok melendut memberi peringatan sebelum rusak.")
+        with st.expander("Apa itu rasio pembebanan?"):
+            st.markdown("Perbandingan beban Mu terhadap kapasitas φ·Mn. Di bawah 100% berarti kapasitas masih cukup; "
+                        "di atas 100% berarti balok tidak sanggup.")
+        with st.expander("Kapan balok dinyatakan AMAN?"):
+            st.markdown("Balok AMAN bila memenuhi **dua syarat sekaligus**:  \n"
+                        "1. Kapasitas **φ·Mn ≥ Mu**.  \n"
+                        "2. Regangan tarik **εt ≥ 0.004** (besi leleh lebih dulu sebelum beton hancur, "
+                        "agar tidak patah mendadak).")
+        with st.expander("Cara membaca diagram"):
+            st.markdown("- **Kiri:** penampang, lingkaran merah adalah besi utama, area biru muda adalah zona tekan.\n"
+                        "- **Tengah:** diagram regangan, segitiga biru (tekan) dan merah (tarik).\n"
+                        "- **Kanan:** blok tegangan beton 0.85·f'c setinggi a, dan gaya tarik baja T = As·fy.")
+    st.info("Aplikasi ini hanya alat bantu hitung. Hasilnya wajib diverifikasi oleh ahli struktur sebelum dipakai "
+            "untuk perencanaan atau pelaksanaan.")
+    st.button("📥 Lanjut ke Input Parameter", on_click=pindah, args=("📥 Input Parameter",), type="primary")
 
 
 def halaman_input(res):
@@ -765,41 +703,6 @@ def halaman_analisis(res, data):
                   file_name=f"Evaluasi_Balok_{data['b']:.0f}x{data['h']:.0f}_SNI.txt", mime="text/plain")
 
 
-def halaman_simulasi(res, data):
-    judul_halaman("📈", "Simulasi What-If", "Lihat bagaimana kapasitas berubah jika jumlah besi atau tinggi balok divariasikan.")
-    if not data_valid(data):
-        tampil_galat(res)
-        return
-    Mu = data["Mu"]
-    penjelasan_syarat()
-    tab_n, tab_h = st.tabs(["🔩 Variasi jumlah besi (n)", "📏 Variasi tinggi balok (h)"])
-
-    with tab_n:
-        st.markdown(f"Balok **{data['b']:.0f}×{data['h']:.0f} mm**, jumlah besi **2–10 batang**. "
-                    f"Batang harus melewati garis beban **Mu = {Mu:.2f} kNm** dan εt ≥ 0.004.")
-        baris = simulasi(data, "n", range(2, 11))
-        kg, kt = st.columns([1.1, 1.3], gap="large")
-        with kg:
-            with kartu("grafik_n"):
-                grafik_kapasitas(baris, "Jumlah besi (batang)", Mu)
-        with kt:
-            with kartu("tabel_n"):
-                tabel_simulasi([{**b, "nilai": f"{b['nilai']} batang"} for b in baris], "Jumlah besi", Mu)
-
-    with tab_h:
-        st.markdown(f"Dengan **{data['n']} D{data['dm']:.0f}** tetap, tinggi balok divariasikan "
-                    f"±200 mm dari **{data['h']:.0f} mm** (langkah 50 mm).")
-        daftar_h = [data["h"] + k * 50 for k in range(-4, 5) if data["h"] + k * 50 >= 150]
-        baris = simulasi(data, "h", daftar_h)
-        kg, kt = st.columns([1.1, 1.3], gap="large")
-        with kg:
-            with kartu("grafik_h"):
-                grafik_kapasitas([{**b, "nilai": f"{b['nilai']:.0f}"} for b in baris], "Tinggi balok h (mm)", Mu)
-        with kt:
-            with kartu("tabel_h"):
-                tabel_simulasi([{**b, "nilai": f"{b['nilai']:.0f}"} for b in baris], "Tinggi h (mm)", Mu)
-
-
 def halaman_rincian(res, data):
     judul_halaman("📑", "Rincian Perhitungan", "Rumus SNI 2847:2019 beserta angka yang dipakai pada balok ini.")
     if not res["ok"]:
@@ -851,29 +754,6 @@ def halaman_rincian(res, data):
         banner_status(res, Mu)
 
 
-def halaman_panduan():
-    judul_halaman("📖", "Panduan", "Penjelasan istilah dengan bahasa sehari-hari.")
-    with kartu("panduan"):
-        with st.expander("Mengapa beton harus dipasangi besi?", expanded=True):
-            st.markdown("Beton kuat menahan tekanan tetapi rapuh jika ditarik. Besi dipasang di bagian bawah "
-                        "balok untuk menahan gaya tarik.")
-        with st.expander("Apa itu selimut beton (cc)?"):
-            st.markdown("Lapisan beton terluar yang membungkus besi agar tidak terkena air dan kelembapan "
-                        "yang memicu karat. Makin ekstrem lingkungannya, makin tebal selimutnya.")
-        with st.expander("Apa arti regangan tarik εt ≥ 0.004?"):
-            st.markdown("Ukuran kelenturan besi. Jika cukup besar, besi melar perlahan saat kelebihan beban "
-                        "sehingga balok melendut memberi peringatan sebelum rusak.")
-        with st.expander("Apa itu rasio pembebanan?"):
-            st.markdown("Perbandingan beban Mu terhadap kapasitas φ·Mn. Di bawah 100% berarti kapasitas masih cukup; "
-                        "di atas 100% berarti balok tidak sanggup.")
-        with st.expander("Cara membaca diagram"):
-            st.markdown("- **Kiri:** penampang, lingkaran merah adalah besi utama, area biru muda adalah zona tekan.\n"
-                        "- **Tengah:** diagram regangan, segitiga biru (tekan) dan merah (tarik).\n"
-                        "- **Kanan:** blok tegangan beton 0.85·f'c setinggi a, dan gaya tarik baja T = As·fy.")
-    st.info("Aplikasi ini hanya alat bantu hitung. Hasilnya wajib diverifikasi oleh ahli struktur sebelum dipakai "
-            "untuk perencanaan atau pelaksanaan.")
-
-
 # ===============================================================
 # MAIN
 # ===============================================================
@@ -905,15 +785,13 @@ def main():
     if halaman == MENU[0]:
         halaman_dashboard(res, data)
     elif halaman == MENU[1]:
-        halaman_input(res)
-    elif halaman == MENU[2]:
-        halaman_analisis(res, data)
-    elif halaman == MENU[3]:
-        halaman_simulasi(res, data)
-    elif halaman == MENU[4]:
-        halaman_rincian(res, data)
-    else:
         halaman_panduan()
+    elif halaman == MENU[2]:
+        halaman_input(res)
+    elif halaman == MENU[3]:
+        halaman_analisis(res, data)
+    else:
+        halaman_rincian(res, data)
 
 
 if __name__ == "__main__":
