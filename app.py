@@ -268,8 +268,8 @@ PRESET = {
                                           kondisi=3, fc=30.0, fy=420.0, Mu=450.0),
     "Sloof 250×400": dict(b=250.0, h=400.0, n=3, dm=16.0, ds=8.0, sv=25.0, dagg=20.0,
                           kondisi=1, fc=20.0, fy=420.0, Mu=40.0),
-    "Contoh tidak aman 250×400": dict(b=250.0, h=400.0, n=2, dm=16.0, ds=10.0, sv=25.0, dagg=20.0,
-                                      kondisi=3, fc=25.0, fy=420.0, Mu=150.0),
+    "Contoh tidak aman 250×400 (ada saran)": dict(b=250.0, h=400.0, n=4, dm=16.0, ds=10.0, sv=25.0, dagg=20.0,
+                                                  kondisi=3, fc=25.0, fy=420.0, Mu=100.0),
 }
 PRESET_AWAL = "Balok standar 300×500"
 
